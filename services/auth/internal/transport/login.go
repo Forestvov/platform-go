@@ -15,8 +15,9 @@ type loginRequest struct {
 }
 
 type loginResponse struct {
-	AccessToken string `json:"access_token"`
-	TokenType   string `json:"token_type"`
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	TokenType    string `json:"token_type"`
 }
 
 func (h *Handler) Login(rw http.ResponseWriter, r *http.Request) {
@@ -35,7 +36,7 @@ func (h *Handler) Login(rw http.ResponseWriter, r *http.Request) {
 	}
 
 	req.Email = strings.TrimSpace(req.Email)
-	token, err := h.auth.Login(r.Context(), req.Email, req.Password)
+	tokens, err := h.auth.Login(r.Context(), req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, domain.ErrInvalidCredentials) {
 			http.Error(rw, "invalid credentials", http.StatusUnauthorized)
@@ -48,7 +49,8 @@ func (h *Handler) Login(rw http.ResponseWriter, r *http.Request) {
 	rw.Header().Set("Content-Type", "application/json")
 	rw.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(rw).Encode(loginResponse{
-		AccessToken: token,
-		TokenType:   "Bearer",
+		AccessToken:  tokens.AccessToken,
+		RefreshToken: tokens.RefreshToken,
+		TokenType:    "Bearer",
 	})
 }

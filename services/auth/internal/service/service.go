@@ -32,19 +32,34 @@ type AuthRepository interface {
 		ctx context.Context,
 		userID uuid.UUID,
 	) error
+	CreateRefreshSession(
+		ctx context.Context,
+		userID uuid.UUID,
+		tokenHash string,
+		expiresAt time.Time,
+	) (uuid.UUID, error)
+	RotateRefreshSession(
+		ctx context.Context,
+		oldTokenHash string,
+		newTokenHash string,
+		newExpiresAt time.Time,
+	) (domain.AuthenticatedUser, error)
 }
 
 type Auth struct {
 	authRepository AuthRepository
 	tokenSigner    AccessTokenSigner
+	refreshTTL     time.Duration
 }
 
 func NewAuth(
 	authRepository AuthRepository,
 	tokenSigner AccessTokenSigner,
+	refreshTTL time.Duration,
 ) *Auth {
 	return &Auth{
 		authRepository: authRepository,
 		tokenSigner:    tokenSigner,
+		refreshTTL:     refreshTTL,
 	}
 }

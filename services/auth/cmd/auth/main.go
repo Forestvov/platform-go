@@ -60,12 +60,13 @@ func run() error {
 	}
 
 	repo := repository.NewPostgresAuthRepository(pool)
-	auth := service.NewAuth(repo, tokenSigner)
+	auth := service.NewAuth(repo, tokenSigner, jwtConfig.RefreshTTL)
 	handler := transport.NewHandler(auth)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /auth/register", handler.Register)
 	mux.HandleFunc("POST /auth/login", handler.Login)
+	mux.HandleFunc("POST /auth/refresh", handler.Refresh)
 	server := http.Server{
 		Addr:              httpConfig.Addr(),
 		Handler:           mux,
