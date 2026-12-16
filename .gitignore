@@ -1,0 +1,16 @@
+# env
+infra/.env
+!.env.example
+
+# keys
+services/*/keys/
+
+# go
+bin/
+dist/
+*.test
+coverage.out
+
+# ide
+.idea/
+.vscode/

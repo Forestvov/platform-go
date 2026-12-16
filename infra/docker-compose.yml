@@ -1,0 +1,47 @@
+services:
+  postgres-auth:
+    image: postgres:18-bookworm
+    environment:
+      - POSTGRES_DB=${POSTGRES_AUTH_DB}
+      - POSTGRES_USER=${POSTGRES_AUTH_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_AUTH_PASSWORD}
+    ports:
+      - "${POSTGRES_AUTH_PORT}:5432"
+    volumes:
+      - auth_data:/var/lib/postgresql        # PG 18 путь
+
+  postgres-profile:
+    image: postgres:18-bookworm
+    environment:
+      - POSTGRES_DB=${POSTGRES_PROFILE_DB}
+      - POSTGRES_USER=${POSTGRES_PROFILE_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PROFILE_PASSWORD}
+    ports:
+      - "${POSTGRES_PROFILE_PORT}:5432"
+    volumes:
+      - profile_data:/var/lib/postgresql
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "${REDIS_PORT}:6379"
+
+  traefik:
+    image: traefik:v3.8
+    command:
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --entrypoints.web.address=:80
+      - --api.insecure=true
+    ports:
+      - "${TRAEFIK_HTTP_PORT}:80"
+      - "${TRAEFIK_DASHBOARD_PORT}:8080"
+    volumes:
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+
+  migrate:
+    image: migrate/migrate:v4.18.1
+    entrypoint: [ "migrate" ]
+
+volumes:
+  auth_data:
+  profile_data:
