@@ -1,31 +1,13 @@
-package api
+package transport
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/Forestvov/platform-go/services/auth/core/domain"
-	"github.com/google/uuid"
 )
-
-type AuthService interface {
-	Register(
-		ctx context.Context,
-		email string,
-		password string,
-	) (uuid.UUID, error)
-}
-
-type Handler struct {
-	auth AuthService
-}
-
-func NewHandler(auth AuthService) *Handler {
-	return &Handler{auth: auth}
-}
 
 type registerRequest struct {
 	Email    string `json:"email"`
@@ -37,7 +19,7 @@ type registerResponse struct {
 }
 
 func (h *Handler) Register(rw http.ResponseWriter, r *http.Request) {
-	const op = "api.Handler.Register"
+	const op = "transport.Handler.Register"
 	_ = op // TODO будет использоваться при подключении логгера
 
 	r.Body = http.MaxBytesReader(rw, r.Body, 16*1024)

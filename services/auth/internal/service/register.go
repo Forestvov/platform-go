@@ -11,28 +11,12 @@ import (
 	"github.com/google/uuid"
 )
 
-type UserStore interface {
-	CreateUser(
-		ctx context.Context,
-		email string,
-		passwordHash string,
-	) (uuid.UUID, error)
-}
-
-type Auth struct {
-	users UserStore
-}
-
-func NewAuth(users UserStore) *Auth {
-	return &Auth{users: users}
-}
-
 func (s *Auth) Register(
 	ctx context.Context,
 	email,
 	password string,
 ) (uuid.UUID, error) {
-	const op = "service.Auth.Register"
+	const op = "service.Register"
 
 	email = strings.TrimSpace(email)
 	parsedEmail, err := mail.ParseAddress(email)
@@ -51,7 +35,7 @@ func (s *Auth) Register(
 		return uuid.Nil, fmt.Errorf("%s: hash password: %w", op, err)
 	}
 
-	userID, err := s.users.CreateUser(ctx, email, passwordHash)
+	userID, err := s.authRepository.CreateUser(ctx, email, passwordHash)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("%s: create user: %w", op, err)
 	}

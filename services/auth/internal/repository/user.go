@@ -1,4 +1,4 @@
-package storage
+package repository
 
 import (
 	"context"
@@ -9,23 +9,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type Postgres struct {
-	pool *pgxpool.Pool
-}
-
-func New(pool *pgxpool.Pool) *Postgres {
-	return &Postgres{pool: pool}
-}
-
-func (p *Postgres) CreateUser(
+func (p *PostgresAuthRepository) CreateUser(
 	ctx context.Context,
 	email string,
 	passwordHash string,
 ) (uuid.UUID, error) {
-	const op = "storage.Postgres.CreateUser"
+	const op = "repository.PostgresAuthRepository.CreateUser"
 
 	tx, err := p.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {

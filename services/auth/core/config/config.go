@@ -1,4 +1,4 @@
-package core_config
+package config
 
 import (
 	"fmt"
@@ -11,27 +11,25 @@ type Config struct {
 }
 
 func NewConfig() (*Config, error) {
-	tz := os.Getenv("TIME_ZONE")
-	if tz == "" {
-		tz = "UTC"
+	const op = "config.NewConfig"
+
+	timeZone := os.Getenv("TIME_ZONE")
+	if timeZone == "" {
+		timeZone = "UTC"
 	}
 
-	zone, err := time.LoadLocation(tz)
+	location, err := time.LoadLocation(timeZone)
 	if err != nil {
-		return nil, fmt.Errorf("load time zone: %s: %w", tz, err)
+		return nil, fmt.Errorf("%s: load time zone %q: %w", op, timeZone, err)
 	}
 
-	return &Config{
-		TimeZone: zone,
-	}, nil
+	return &Config{TimeZone: location}, nil
 }
 
 func NewConfigMust() *Config {
-	config, err := NewConfig()
+	cfg, err := NewConfig()
 	if err != nil {
-		err = fmt.Errorf("get core config: %w", err)
-		panic(err)
+		panic(fmt.Errorf("load global config: %w", err))
 	}
-
-	return config
+	return cfg
 }
