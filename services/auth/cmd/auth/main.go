@@ -86,7 +86,7 @@ func run() error {
 
 	repo := repository.NewPostgresAuthRepository(pool)
 	auth := service.NewAuth(repo, tokenSigner, jwtConfig.RefreshTTL)
-	handler := transport.NewHandler(auth)
+	handler := transport.NewHandler(auth, tokenSigner)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /auth/register", handler.Register)
@@ -99,6 +99,7 @@ func run() error {
 	)
 	mux.HandleFunc("POST /auth/refresh", handler.Refresh)
 	mux.HandleFunc("POST /auth/logout", handler.Logout)
+	mux.HandleFunc("GET /.well-known/jwks.json", handler.JWKS)
 	server := http.Server{
 		Addr:              httpConfig.Addr(),
 		Handler:           mux,

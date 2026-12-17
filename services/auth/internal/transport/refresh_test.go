@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Forestvov/platform-go/services/auth/core/domain"
+	"github.com/Forestvov/platform-go/services/auth/internal/security"
 )
 
 type authUseCaseStub struct {
@@ -29,6 +30,14 @@ func (s *authUseCaseStub) Refresh(
 	return s.tokens, s.err
 }
 
+type jwksProviderStub struct {
+	jwks security.JSONWebKeySet
+}
+
+func (s jwksProviderStub) PublicJWKS() security.JSONWebKeySet {
+	return s.jwks
+}
+
 func TestHandler_Refresh_Success(t *testing.T) {
 	auth := &authUseCaseStub{
 		tokens: domain.TokenPair{
@@ -36,7 +45,7 @@ func TestHandler_Refresh_Success(t *testing.T) {
 			RefreshToken: "new-refresh-token",
 		},
 	}
-	handler := NewHandler(auth)
+	handler := NewHandler(auth, jwksProviderStub{})
 
 	req := httptest.NewRequest(
 		http.MethodPost,
@@ -81,7 +90,7 @@ func TestHandler_Refresh_InvalidToken(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			auth := &authUseCaseStub{err: test.err}
-			handler := NewHandler(auth)
+			handler := NewHandler(auth, jwksProviderStub{})
 
 			req := httptest.NewRequest(
 				http.MethodPost,
@@ -116,7 +125,7 @@ func TestHandler_Refresh_InvalidBody(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			auth := &authUseCaseStub{}
-			handler := NewHandler(auth)
+			handler := NewHandler(auth, jwksProviderStub{})
 
 			req := httptest.NewRequest(
 				http.MethodPost,

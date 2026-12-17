@@ -28,7 +28,7 @@ func (s *logoutUseCaseStub) Logout(
 
 func TestHandler_Logout_Success(t *testing.T) {
 	auth := &logoutUseCaseStub{}
-	handler := NewHandler(auth)
+	handler := NewHandler(auth, jwksProviderStub{})
 
 	req := httptest.NewRequest(
 		http.MethodPost,
@@ -66,7 +66,7 @@ func TestHandler_Logout_InvalidBody(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			auth := &logoutUseCaseStub{}
-			handler := NewHandler(auth)
+			handler := NewHandler(auth, jwksProviderStub{})
 
 			req := httptest.NewRequest(
 				http.MethodPost,
@@ -89,7 +89,7 @@ func TestHandler_Logout_InvalidBody(t *testing.T) {
 
 func TestHandler_Logout_UseCaseError(t *testing.T) {
 	auth := &logoutUseCaseStub{err: errors.New("database unavailable")}
-	handler := NewHandler(auth)
+	handler := NewHandler(auth, jwksProviderStub{})
 
 	req := httptest.NewRequest(
 		http.MethodPost,

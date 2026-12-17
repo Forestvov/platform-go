@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Forestvov/platform-go/services/auth/core/domain"
+	"github.com/Forestvov/platform-go/services/auth/internal/security"
 	"github.com/google/uuid"
 )
 
@@ -14,10 +15,18 @@ type AuthUseCase interface {
 	Logout(ctx context.Context, rawRefreshToken string) error
 }
 
-type Handler struct {
-	auth AuthUseCase
+type JWKSProvider interface {
+	PublicJWKS() security.JSONWebKeySet
 }
 
-func NewHandler(auth AuthUseCase) *Handler {
-	return &Handler{auth: auth}
+type Handler struct {
+	auth         AuthUseCase
+	jwksProvider JWKSProvider
+}
+
+func NewHandler(auth AuthUseCase, jwksProvider JWKSProvider) *Handler {
+	return &Handler{
+		auth:         auth,
+		jwksProvider: jwksProvider,
+	}
 }
