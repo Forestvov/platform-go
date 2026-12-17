@@ -12,11 +12,13 @@ import (
 	"time"
 
 	"github.com/Forestvov/platform-go/services/auth/core/config"
+	"github.com/Forestvov/platform-go/services/auth/internal/ratelimit"
 	"github.com/Forestvov/platform-go/services/auth/internal/repository"
 	"github.com/Forestvov/platform-go/services/auth/internal/security"
 	"github.com/Forestvov/platform-go/services/auth/internal/service"
 	"github.com/Forestvov/platform-go/services/auth/internal/transport"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 )
 
 func main() {
@@ -50,6 +52,29 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	redisConfig := config.NewRedisConfigMust()
+
+	redisClient := redis.NewClient(&redis.Options{
+		Addr:     redisConfig.Addr(),
+		Password: redisConfig.Password,
+		DB:       redisConfig.DB,
+	})
+	defer redisClient.Close()
+
+	if err := redisClient.Ping(ctx).Err(); err != nil {
+		return fmt.Errorf("%s: connect to Redis: %w", op, err)
+	}
+
+	loginRateLimitConfig := config.NewLoginRateLimitConfigMust()
+	loginLimiter, err := ratelimit.NewRedisLoginLimiter(
+		redisClient,
+		loginRateLimitConfig.MaxRequests,
+		loginRateLimitConfig.Window,
+	)
+	if err != nil {
+		return fmt.Errorf("%s: initialize login rate limiter: %w", op, err)
+	}
+
 	pool, err := pgxpool.New(ctx, postgresConfig.DSN())
 	if err != nil {
 		return fmt.Errorf("%s: create PostgreSQL pool: %w", op, err)
@@ -65,8 +90,15 @@ func run() error {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /auth/register", handler.Register)
-	mux.HandleFunc("POST /auth/login", handler.Login)
+	mux.Handle(
+		"POST /auth/login",
+		transport.LoginRateLimit(
+			loginLimiter,
+			loginRateLimitConfig.Window,
+		)(http.HandlerFunc(handler.Login)),
+	)
 	mux.HandleFunc("POST /auth/refresh", handler.Refresh)
+	mux.HandleFunc("POST /auth/logout", handler.Logout)
 	server := http.Server{
 		Addr:              httpConfig.Addr(),
 		Handler:           mux,

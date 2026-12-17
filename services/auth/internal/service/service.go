@@ -44,6 +44,10 @@ type AuthRepository interface {
 		newTokenHash string,
 		newExpiresAt time.Time,
 	) (domain.AuthenticatedUser, error)
+	RevokeRefreshSession(
+		ctx context.Context,
+		tokenHash string,
+	) error
 }
 
 type Auth struct {
