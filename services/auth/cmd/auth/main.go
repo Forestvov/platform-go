@@ -2,21 +2,20 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/Forestvov/platform-go/services/auth/core/config"
+	"github.com/Forestvov/platform-go/services/auth/internal/httpapi"
+	"github.com/Forestvov/platform-go/services/auth/internal/httpserver"
 	"github.com/Forestvov/platform-go/services/auth/internal/ratelimit"
 	"github.com/Forestvov/platform-go/services/auth/internal/repository"
 	"github.com/Forestvov/platform-go/services/auth/internal/security"
 	"github.com/Forestvov/platform-go/services/auth/internal/service"
-	"github.com/Forestvov/platform-go/services/auth/internal/transport"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
@@ -34,7 +33,6 @@ func run() error {
 	globalConfig := config.NewConfigMust()
 	time.Local = globalConfig.TimeZone
 
-	httpConfig := config.NewHTTPConfigMust()
 	postgresConfig := config.NewPostgresConfigMust()
 	jwtConfig := config.NewJWTConfigMust()
 
@@ -86,43 +84,26 @@ func run() error {
 
 	repo := repository.NewPostgresAuthRepository(pool)
 	auth := service.NewAuth(repo, tokenSigner, jwtConfig.RefreshTTL)
-	handler := transport.NewHandler(auth, tokenSigner)
+	handler := httpapi.NewHandler(auth, tokenSigner)
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /auth/register", handler.Register)
-	mux.Handle(
-		"POST /auth/login",
-		transport.LoginRateLimit(
-			loginLimiter,
-			loginRateLimitConfig.Window,
-		)(http.HandlerFunc(handler.Login)),
+	httpConfig := httpserver.NewConfigMust()
+	httpServer := httpserver.NewHTTPServer(
+		httpConfig,
 	)
-	mux.HandleFunc("POST /auth/refresh", handler.Refresh)
-	mux.HandleFunc("POST /auth/logout", handler.Logout)
-	mux.HandleFunc("GET /.well-known/jwks.json", handler.JWKS)
-	server := http.Server{
-		Addr:              httpConfig.Addr(),
-		Handler:           mux,
-		ReadHeaderTimeout: httpConfig.ReadHeaderTimeout,
-		ReadTimeout:       httpConfig.ReadTimeout,
-		WriteTimeout:      httpConfig.WriteTimeout,
-		IdleTimeout:       httpConfig.IdleTimeout,
+
+	apiVersionRouter := httpserver.NewAPIVersionRouter(
+		httpserver.APIVersionV1,
+	)
+	apiVersionRouter.RegisterRoutes(handler.APIRoutes(
+		httpapi.LoginRateLimit(loginLimiter, loginRateLimitConfig.Window),
+	)...)
+
+	httpServer.RegisterRoutes(handler.PublicRoutes()...)
+	httpServer.RegisterAPIRoutes(apiVersionRouter)
+
+	if err := httpServer.Run(ctx); err != nil {
+		return fmt.Errorf("%s: start HTTP server: %w", op, err)
 	}
 
-	serverErrors := make(chan error, 1)
-	go func() { serverErrors <- server.ListenAndServe() }()
-	select {
-	case err := <-serverErrors:
-		if !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("%s: serve HTTP: %w", op, err)
-		}
-		return nil
-	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), httpConfig.ShutdownTimeout)
-		defer cancel()
-		if err := server.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("%s: shut down HTTP server: %w", op, err)
-		}
-		return nil
-	}
+	return nil
 }

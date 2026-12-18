@@ -1,4 +1,4 @@
-package transport
+package httpapi
 
 import (
 	"context"
